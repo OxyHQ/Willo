@@ -50,6 +50,13 @@
       "when": 1793329631318,
       "tag": "0006_eager_talisman",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795877334705,
+      "tag": "0007_home_device_states",
+      "breakpoints": true
     }
   ]
 }

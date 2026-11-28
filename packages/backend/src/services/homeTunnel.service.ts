@@ -6,9 +6,9 @@
  */
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { getDb } from '../db/postgres';
-import { deviceClaims, homeConnections, homes } from '../db/schema';
+import { deviceClaims, homeConnections, homeDeviceStates, homes } from '../db/schema';
 import { HOME_CONNECTION_DISPLAY_COLUMNS } from '../db/homeConnectionColumns';
 import { NotFoundError } from '../errors';
 import { config } from '../config';
@@ -340,56 +340,80 @@ export async function markTunnelDisconnected(homeId: string): Promise<void> {
 }
 
 /**
- * Upsert, not a bare `update`: a plain `UPDATE ... WHERE home_id = ...`
- * silently matches zero rows (no error) if this Home has never had a
- * `home_connections` row at all, which loses the write with no signal.
- * In the real tunnel flow that row always exists by the time a device event
- * can arrive (pairing creates it — see `issuePairingCode`), but nothing
- * here should depend on that ordering never changing.
+ * Replaces the Home's whole device list with the one the integration just
+ * reported (`state_snapshot`, sent on every connect/reconnect), in its order.
+ *
+ * ONE statement: devices are upserted at their new position (a row whose
+ * position and state are both unchanged is not rewritten, which on a
+ * reconnect is nearly all of them) and devices no longer in the list are
+ * deleted. The `delete` sees the rows as they were before the statement, so it
+ * only ever removes devices the integration stopped reporting.
+ *
+ * Only objects with a string `id` (Home Assistant's entity id) are devices;
+ * an entity listed twice keeps its first position.
  */
 export async function saveDeviceSnapshot(homeId: string, devices: unknown[]): Promise<void> {
-  await getDb()
-    .insert(homeConnections)
-    .values({ homeId, provider: 'home_assistant', deviceSnapshot: devices })
-    .onConflictDoUpdate({ target: [homeConnections.homeId], set: { deviceSnapshot: devices } });
+  const list = JSON.stringify(Array.isArray(devices) ? devices : []);
+  await getDb().execute(sql`
+    with reported as (
+      select distinct on (e.value->>'id')
+        e.value->>'id' as entity_id, (e.ordinality - 1)::integer as position, e.value as device
+      from jsonb_array_elements(${list}::jsonb) with ordinality as e(value, ordinality)
+      where jsonb_typeof(e.value->'id') = 'string'
+      order by e.value->>'id', e.ordinality
+    ),
+    upserted as (
+      insert into ${homeDeviceStates} (home_id, entity_id, position, device)
+      select ${homeId}, entity_id, position, device from reported
+      on conflict (home_id, entity_id) do update
+        set position = excluded.position, device = excluded.device
+        where (${homeDeviceStates.position}, ${homeDeviceStates.device})
+          is distinct from (excluded.position, excluded.device)
+    )
+    delete from ${homeDeviceStates}
+    where ${homeDeviceStates.homeId} = ${homeId}
+      and ${homeDeviceStates.entityId} not in (select entity_id from reported)
+  `);
 }
 
 /**
- * Merges ONE changed device into the cached snapshot (mirrors the frontend's
- * own `replaceOrAppend`, `providers/types.ts`) and returns the updated list.
+ * Stores ONE changed device (`state_changed`): replaced in place if the Home
+ * already has it (same position), appended after the last device otherwise.
+ * This mirrors the frontend's own `replaceOrAppend`, `providers/types.ts`.
  *
- * KNOWN RACE, accepted for v1: two `state_changed` events for the same Home
- * arriving close enough together can interleave their read-modify-write and
- * lose one update — there is no per-Home serialization here yet. Real HA
- * state churn is far slower than a Postgres round trip in practice; revisit
- * with a per-Home in-memory queue in `tunnelNamespace.ts` if it ever proves
- * otherwise, rather than adding that complexity speculatively.
+ * One small upsert of that device's own row, and none at all when the device
+ * is identical to what is stored (Home Assistant fires `state_changed` for
+ * attribute changes Willo's device shape does not carry). It used to read the
+ * whole list, replace the entry in JavaScript and write the whole list back,
+ * which also lost one of two updates that interleaved; a per-device row has
+ * no such race.
  */
 export async function applyDeviceUpdate(
   homeId: string,
   device: { id: string } & Record<string, unknown>,
-): Promise<unknown[]> {
-  const [row] = await getDb()
-    .select({ deviceSnapshot: homeConnections.deviceSnapshot })
-    .from(homeConnections)
-    .where(eq(homeConnections.homeId, homeId))
-    .limit(1);
-
-  const existing = Array.isArray(row?.deviceSnapshot)
-    ? (row.deviceSnapshot as Array<{ id: string }>)
-    : [];
-  const replaced = existing.some((entry) => entry.id === device.id);
-  const next = replaced
-    ? existing.map((entry) => (entry.id === device.id ? device : entry))
-    : [...existing, device];
-
-  // Upsert — see `saveDeviceSnapshot`'s comment; the same silent-no-op risk
-  // applies here.
+): Promise<void> {
   await getDb()
-    .insert(homeConnections)
-    .values({ homeId, provider: 'home_assistant', deviceSnapshot: next })
-    .onConflictDoUpdate({ target: [homeConnections.homeId], set: { deviceSnapshot: next } });
-  return next;
+    .insert(homeDeviceStates)
+    .values({
+      homeId,
+      entityId: String(device.id),
+      position: sql`(select coalesce(max(${homeDeviceStates.position}) + 1, 0) from ${homeDeviceStates} where ${homeDeviceStates.homeId} = ${homeId})`,
+      device,
+    })
+    .onConflictDoUpdate({
+      target: [homeDeviceStates.homeId, homeDeviceStates.entityId],
+      set: { device: sql`excluded.device` },
+      setWhere: sql`${homeDeviceStates.device} is distinct from excluded.device`,
+    });
+}
+
+/** The Home's stored devices, in the order `saveDeviceSnapshot`/`applyDeviceUpdate` keep. */
+function readDevices(homeId: string) {
+  return getDb()
+    .select({ device: homeDeviceStates.device })
+    .from(homeDeviceStates)
+    .where(eq(homeDeviceStates.homeId, homeId))
+    .orderBy(asc(homeDeviceStates.position), asc(homeDeviceStates.entityId));
 }
 
 export interface LiveDevicesResult {
@@ -425,9 +449,10 @@ export interface LiveDevicesResult {
  */
 export async function getLiveDevices(homeId: string, userId: string): Promise<LiveDevicesResult> {
   await assertActiveMember(homeId, userId);
-  // The connection row and the Home row don't depend on each other — one
-  // round trip, not two, on an endpoint every app open and Home switch hits.
-  const [[connectionRow], [homeRow]] = await Promise.all([
+  // The connection row, the devices and the Home row don't depend on each
+  // other — issued together, not one after another, on an endpoint every app
+  // open and Home switch hits.
+  const [[connectionRow], deviceRows, [homeRow]] = await Promise.all([
     getDb()
       .select({
         ...HOME_CONNECTION_DISPLAY_COLUMNS,
@@ -436,6 +461,7 @@ export async function getLiveDevices(homeId: string, userId: string): Promise<Li
       .from(homeConnections)
       .where(eq(homeConnections.homeId, homeId))
       .limit(1),
+    readDevices(homeId),
     getDb()
       .select({ name: homes.name, unitSystem: homes.unitSystem })
       .from(homes)
@@ -445,7 +471,7 @@ export async function getLiveDevices(homeId: string, userId: string): Promise<Li
   return {
     connected: isHomeConnected(homeId),
     paired: connectionRow?.hasSecret ?? false,
-    devices: (connectionRow?.deviceSnapshot as unknown[] | null) ?? [],
+    devices: deviceRows.map((row) => row.device),
     homeName: homeRow?.name ?? null,
     // `assertActiveMember` above already proved the Home row exists; `metric`
     // only covers it being deleted between that check and this read.
