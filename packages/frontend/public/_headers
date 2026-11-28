@@ -1,0 +1,11 @@
+# Cloudflare reads this file from the export root (`expo export` copies public/
+# into dist/), and it applies to what `worker.ts` gets from the assets binding.
+#
+# Content-hashed: every file the Expo export writes under /_expo/static/ is named
+# by a hash of its bytes, so a browser keeps it for a year and never revalidates.
+# The asset server's default (`max-age=0, must-revalidate`) made every return
+# visit re-ask for each one. Entry files (index.html, public/, the PWA's sw.js)
+# keep that default. A miss under this prefix never leaves as HTML: worker.ts
+# turns the SPA fallback into an uncached 404.
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
