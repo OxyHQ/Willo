@@ -349,12 +349,21 @@ export async function markTunnelDisconnected(homeId: string): Promise<void> {
  * deleted. The `delete` sees the rows as they were before the statement, so it
  * only ever removes devices the integration stopped reporting.
  *
+ * Snapshots of one Home are serialized by a transaction-scoped advisory lock
+ * (`homeDeviceSnapshotLock`), taken in its OWN statement first. A replacement
+ * statement only sees rows committed when it starts, so a reconnect snapshot
+ * overlapping an earlier one that has not committed yet would otherwise miss
+ * the earlier one's new rows in its delete and leave both lists merged. The
+ * replaced single-row array could only ever hold one complete list.
+ *
  * Only objects with a string `id` (Home Assistant's entity id) are devices;
  * an entity listed twice keeps its first position.
  */
 export async function saveDeviceSnapshot(homeId: string, devices: unknown[]): Promise<void> {
   const list = JSON.stringify(Array.isArray(devices) ? devices : []);
-  await getDb().execute(sql`
+  await getDb().transaction(async (tx) => {
+    await tx.execute(homeDeviceSnapshotLock(homeId));
+    await tx.execute(sql`
     with reported as (
       select distinct on (e.value->>'id')
         e.value->>'id' as entity_id, (e.ordinality - 1)::integer as position, e.value as device
@@ -374,6 +383,15 @@ export async function saveDeviceSnapshot(homeId: string, devices: unknown[]): Pr
     where ${homeDeviceStates.homeId} = ${homeId}
       and ${homeDeviceStates.entityId} not in (select entity_id from reported)
   `);
+  });
+}
+
+/**
+ * Takes the per-Home lock `saveDeviceSnapshot` serializes on, until the
+ * current transaction ends. Exported for its concurrency test.
+ */
+export function homeDeviceSnapshotLock(homeId: string) {
+  return sql`select pg_advisory_xact_lock(hashtextextended(${`home_device_states:${homeId}`}, 0))`;
 }
 
 /**

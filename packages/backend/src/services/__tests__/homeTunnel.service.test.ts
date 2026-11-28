@@ -14,6 +14,7 @@ import {
   authenticateTunnel,
   completePairing,
   getLiveDevices,
+  homeDeviceSnapshotLock,
   issuePairingCode,
   saveDeviceSnapshot,
 } from '../homeTunnel.service';
@@ -263,6 +264,32 @@ test('updates to different devices of one Home arriving together are all kept', 
       stored,
       devices.map((device) => ({ ...device, value: 1 })),
     );
+  } finally {
+    await getDb().delete(homes).where(eq(homes.id, home.id));
+  }
+});
+
+test('a reconnect snapshot overlapping an uncommitted earlier one leaves only the newer list', async () => {
+  const owner = newUserId('owner');
+  const { home } = await createHome(owner);
+  try {
+    let newer: Promise<void> | undefined;
+    // The earlier snapshot, mid-transaction: lock held, its new device inserted
+    // but not committed yet when the reconnect snapshot starts.
+    await getDb().transaction(async (tx) => {
+      await tx.execute(homeDeviceSnapshotLock(home.id));
+      await tx.insert(homeDeviceStates).values({
+        homeId: home.id,
+        entityId: 'light.garage',
+        position: 0,
+        device: { id: 'light.garage', on: true },
+      });
+      newer = saveDeviceSnapshot(home.id, [{ id: 'light.porch', on: false }]);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    await newer;
+    const { devices } = await getLiveDevices(home.id, owner);
+    assert.deepEqual(devices, [{ id: 'light.porch', on: false }]);
   } finally {
     await getDb().delete(homes).where(eq(homes.id, home.id));
   }
