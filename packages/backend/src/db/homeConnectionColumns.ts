@@ -12,6 +12,10 @@
  * ever hand back out; it is returned exactly once, by
  * `homeTunnel.service.ts`'s `issuePairingCode` itself.
  *
+ * `deviceSnapshot` is left out as well: it is retired (devices live in
+ * `home_device_states`), and selecting it would detoast a stale 107 kB value
+ * on every read for nothing.
+ *
  * `homeTunnel.service.ts`'s `getLiveDevices` is the only caller.
  * `authenticateTunnel` (same file) is the ONLY function anywhere in this
  * codebase allowed to select `tunnelSecretHash` itself — see its comment.
@@ -26,7 +30,6 @@ export const HOME_CONNECTION_DISPLAY_COLUMNS = {
   provider: homeConnections.provider,
   connectedAt: homeConnections.connectedAt,
   lastSeenAt: homeConnections.lastSeenAt,
-  deviceSnapshot: homeConnections.deviceSnapshot,
   createdAt: homeConnections.createdAt,
   updatedAt: homeConnections.updatedAt,
 } as const;

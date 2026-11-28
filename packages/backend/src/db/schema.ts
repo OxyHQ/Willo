@@ -13,7 +13,18 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, jsonb, pgTable, real, text, unique } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  unique,
+} from 'drizzle-orm/pg-core';
 import { createdAt, generatedId, inList, timestamptz, updatedAt } from '@oxy.so/db';
 
 /**
@@ -170,9 +181,9 @@ export const HOME_CONNECTION_PROVIDERS = ['home_assistant'] as const;
  *   2. PAIRED, never connected: the HA integration exchanged the code for a
  *      secret (`POST /tunnel/pair` — no Oxy auth, the code IS the auth).
  *      `tunnelSecretHash` set, pairing fields cleared (single-use).
- *   3. CONNECTED at least once: `connectedAt`/`lastSeenAt`/`deviceSnapshot`
- *      populated by `realtime/tunnelNamespace.ts` as the integration reports
- *      state. `lastSeenAt` also tracks the most recent disconnect, so
+ *   3. CONNECTED at least once: `connectedAt`/`lastSeenAt` set by
+ *      `realtime/tunnelNamespace.ts`, and the devices the integration reports
+ *      kept in `home_device_states` (one row per device, see below). `lastSeenAt` also tracks the most recent disconnect, so
  *      "currently online" is `lastSeenAt` within a short grace window, not a
  *      separate boolean this row would have to keep in sync on a crash.
  *
@@ -195,7 +206,14 @@ export const homeConnections = pgTable(
     tunnelSecretHash: text(),
     connectedAt: timestamptz(),
     lastSeenAt: timestamptz(),
-    /** The last full device list the integration reported (`state_snapshot`/`state_changed`), served back to the browser by `GET /homes/:id/devices/live` without waiting on a live round trip to the home. */
+    /**
+     * RETIRED: no longer read or written. The whole device list used to live
+     * here as ONE jsonb array (468 devices, 107 kB, on the one production
+     * Home), rewritten in full on every single device's `state_changed`; it is
+     * now `home_device_states`. Kept, not dropped, so the previous image can
+     * still be rolled back to (it repopulates it from the integration's
+     * reconnect `state_snapshot`); a later `post` migration drops it.
+     */
     deviceSnapshot: jsonb(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -206,6 +224,43 @@ export const homeConnections = pgTable(
       'home_connections_provider_check',
       sql`${t.provider} in (${sql.raw(inList(HOME_CONNECTION_PROVIDERS))})`,
     ),
+  ],
+);
+
+/**
+ * `home_device_states` — the last state the Home Assistant integration
+ * reported for each of a Home's devices, served back to the browser by
+ * `GET /homes/:id/devices/live` (`getLiveDevices`) without a live round trip
+ * to the home. `device` is the device object exactly as the integration sent
+ * it.
+ *
+ * One row per device, not one jsonb array per Home: a `state_changed` touches
+ * ONE device, and with the array every such event read the whole list (107 kB
+ * of JSON for 468 devices), and rewrote and re-TOASTed all of it, on the one
+ * hot `home_connections` row every event of that Home locked in turn. That
+ * read and upsert were 99% of Willo's database time on PlanetScale. Here an event
+ * is a ~200-byte upsert of its own row, skipped entirely when the device did
+ * not actually change.
+ *
+ * `position` keeps the order the array had: a `state_snapshot` numbers its
+ * devices 0..n-1 in the order the integration sent them, a device first seen
+ * in a `state_changed` is appended after the last one, and a replaced device
+ * keeps its place.
+ */
+export const homeDeviceStates = pgTable(
+  'home_device_states',
+  {
+    homeId: text()
+      .notNull()
+      .references(() => homes.id, { onDelete: 'cascade' }),
+    /** Home Assistant's entity id (`light.kitchen`), the device object's own `id`. */
+    entityId: text().notNull(),
+    position: integer().notNull(),
+    device: jsonb().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'home_device_states_pkey', columns: [t.homeId, t.entityId] }),
+    index('home_device_states_home_id_position_idx').on(t.homeId, t.position),
   ],
 );
 
