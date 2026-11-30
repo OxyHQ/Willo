@@ -13,6 +13,8 @@
     "packages/ui"
   ],
   "scripts": {
+    "prepare": "node scripts/install-git-hooks.mjs",
+    "verify": "bun scripts/pre-push.mjs --all",
     "start": "bun run --cwd packages/frontend start",
     "web": "bun run --cwd packages/frontend web",
     "android": "bun run --cwd packages/frontend android",
