@@ -1,0 +1,18 @@
+# Willo
+
+> Smart home control by Oxy. Willo connects to your own Home Assistant and gives you a fast, native-feeling view over your home.
+
+Sign in with an Oxy account, create a home and pair it with your Home Assistant through the Willo integration. Willo is available in English and Spanish.
+
+## What you can do
+
+- Control devices from your Home Assistant, grouped by room: on and off, light brightness, fan speed, thermostat target, locks, covers and media playback
+- See camera snapshots and sensor readings
+- Review motion, door and safety sensor events
+- Add a photo frame at frame.willo.sh on a TV, a tablet or a Chromecast
+- Preview a fully stocked demo home with Demo mode
+
+## Links
+
+- [Willo](https://willo.sh/): the web app
+- [Source code](https://github.com/OxyHQ/Willo): the app, its backend and the photo frame
