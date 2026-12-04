@@ -6,8 +6,53 @@
 // change. `request.url` reflects the scheme the CLIENT used, not the
 // (always-encrypted) hop from Cloudflare's edge to this Worker, so this sees
 // a real `http://` request and not just Cloudflare's internal proxying.
+// It also decides what each address is. The export is one `index.html`, and the
+// asset server answers a miss with a 404 (`not_found_handling = "none"`): an
+// address the app has a screen for gets the shell, kept out of search results;
+// `/` gets the shell with the home page written into it; anything else stays a
+// 404.
+import { isAppPath, NOT_FOUND_PAGE, renderHome } from './seo';
+
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+}
+
+const TEXT_FILES: Record<string, string> = {
+  '/robots.txt': 'text/plain; charset=utf-8',
+  '/llms.txt': 'text/plain; charset=utf-8',
+  '/sitemap.xml': 'application/xml; charset=utf-8',
+};
+
+/** The export's `index.html`, asked for without the request's validators. */
+function shell(url: URL, env: Env): Promise<Response> {
+  return env.ASSETS.fetch(new Request(new URL('/', url)));
+}
+
+async function page(request: Request, url: URL, env: Env): Promise<Response> {
+  const asset = await shell(url, env);
+  if (!asset.ok) return asset;
+  const isHome = url.pathname === '/';
+  const headers = new Headers(asset.headers);
+  if (isHome) {
+    // The asset's validators describe the shell, not this page.
+    for (const name of ['content-encoding', 'content-length', 'etag']) headers.delete(name);
+  } else {
+    headers.set('x-robots-tag', 'noindex, nofollow');
+  }
+  headers.set('content-type', 'text/html; charset=utf-8');
+  const body = isHome ? renderHome(await asset.text()) : asset.body;
+  return new Response(request.method === 'HEAD' ? null : body, { headers });
+}
+
+function notFound(request: Request): Response {
+  return new Response(request.method === 'HEAD' ? null : NOT_FOUND_PAGE, {
+    status: 404,
+    headers: {
+      'cache-control': 'no-store',
+      'content-type': 'text/html; charset=utf-8',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
 }
 
 export default {
@@ -17,6 +62,19 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
-    return env.ASSETS.fetch(request);
+    const isRead = request.method === 'GET' || request.method === 'HEAD';
+    if (isRead && url.pathname === '/') return page(request, url, env);
+
+    const response = await env.ASSETS.fetch(request);
+    if (isRead && response.status === 404) {
+      return isAppPath(url.pathname) ? page(request, url, env) : notFound(request);
+    }
+    const type = TEXT_FILES[url.pathname];
+    if (type && response.ok) {
+      const file = new Response(response.body, response);
+      file.headers.set('content-type', type);
+      return file;
+    }
+    return response;
   },
 };

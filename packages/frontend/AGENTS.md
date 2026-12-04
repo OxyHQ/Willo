@@ -16,3 +16,7 @@ The web deployment supplies Willo’s registered public `EXPO_PUBLIC_OXY_CLIENT_
 ## Web platform gaps
 
 `expo-secure-store` has no web implementation; `storage.ts` falls back to `localStorage` there. Home Assistant's static file serving (`/local/...`) needs `cors_allowed_origins` set in the user's own `configuration.yaml` to be reachable from the web build — this is the user's server config, not something the app can work around.
+
+## willo.sh in search engines
+
+`worker.ts` answers 404 for any address without a screen: a new screen needs its path in `data/screen-routes.ts` (`tests/web-indexability.test.ts` fails otherwise). `seo.ts` holds the home page's crawlable copy; change it with the product, together with `public/llms.txt` and the `<lastmod>` in `public/sitemap.xml`.

@@ -16,8 +16,9 @@ workers_dev = false
 preview_urls = false
 
 # `expo export --platform web` emits one index.html plus hashed assets (a
-# client-routed SPA, not per-route static HTML), so the SPA fallback below is
-# what makes a deep link (e.g. /devices) work on a hard refresh.
+# client-routed SPA, not per-route static HTML). `worker.ts` serves that shell
+# for the addresses the app has a screen for, so a deep link (e.g. /devices)
+# works on a hard refresh, and everything else is a real 404.
 #
 # `binding = "ASSETS"` is what makes `worker.ts` able to call `env.ASSETS.fetch`
 # instead of the asset serve happening implicitly with no script at all — the
@@ -30,7 +31,9 @@ preview_urls = false
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-not_found_handling = "single-page-application"
+# A miss is a 404 from the asset server, never the shell: the Worker decides
+# which misses are pages.
+not_found_handling = "none"
 run_worker_first = true
 
 [[routes]]
