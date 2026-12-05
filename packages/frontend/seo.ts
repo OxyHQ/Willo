@@ -114,11 +114,18 @@ const HOME_BODY = `<main id="static-page"><style>
   '<p><a href="https://github.com/OxyHQ/Willo">Source code on GitHub</a></p>',
 ].join('')}</main>`;
 
+/** Inline CSS hides the prerendered SEO content from JS-enabled browsers so the app
+ * shell shows directly without a flash. The `<noscript>` block restores it when JS is
+ * off, keeping the page readable for crawlers that do not execute JS. */
+const PRERENDER_HIDE =
+  '<style id="seo-prerender-hide">#static-page{display:none!important}</style>' +
+  '<noscript><style>#static-page{display:block!important}</style></noscript>';
+
 /** The export's one `index.html`, as the home page. */
 export function renderHome(shell: string): string {
   return shell
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${TITLE}</title>`)
-    .replace('</head>', `${HOME_HEAD}</head>`)
+    .replace('</head>', `${HOME_HEAD}${PRERENDER_HIDE}</head>`)
     .replace('<div id="root"></div>', `<div id="root">${HOME_BODY}</div>`);
 }
 

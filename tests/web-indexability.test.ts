@@ -80,6 +80,23 @@ describe('willo.sh', () => {
     ]);
   });
 
+  test('prerender is hidden from JS users but present for crawlers', async () => {
+    const response = await get('/');
+    const html = await response.text();
+    // The SEO content (prerendered main text) must still be in the HTML.
+    expect(html).toContain('Connect your Home Assistant');
+    // The hide style must exist in <head> and appear before </head>.
+    const headEnd = html.indexOf('</head>');
+    expect(headEnd).toBeGreaterThan(-1);
+    const inHead = html.slice(0, headEnd);
+    expect(inHead).toContain('id="seo-prerender-hide"');
+    expect(inHead).toContain('#static-page{display:none');
+    // The noscript override must also be in head.
+    expect(inHead).toContain('<noscript><style>#static-page{display:block');
+    // The prerendered main element must still be in the body.
+    expect(html).toContain('id="static-page"');
+  });
+
   test('serves app screens as the shell, kept out of search results', async () => {
     for (const pathname of ['/devices', '/settings/', '/onboarding', '/ui', '/ui/ask']) {
       const response = await get(pathname);
