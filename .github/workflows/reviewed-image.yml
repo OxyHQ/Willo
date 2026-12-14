@@ -29,9 +29,11 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
         with:
           persist-credentials: false
+      # `bun run validate:reviewed-image` (no install needed: python3 only).
       # The fixture tests run first so a green check means the gate can fail,
       # not that it stopped looking.
-      - name: Prove the reviewed-image gate can fail
-        run: python3 -B -m unittest discover -s .github/scripts -p test_reviewed_image.py
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       - name: Verify the production image's build inputs are reviewed
-        run: python3 -B .github/scripts/reviewed-image.py check
+        run: bun run validate:reviewed-image

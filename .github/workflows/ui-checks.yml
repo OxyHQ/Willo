@@ -36,14 +36,16 @@ jobs:
         with:
           node-version: '24'
       - run: bun install --frozen-lockfile
-      - name: Biome (format + lint)
-        run: bunx biome ci .
+      # This job, backend-tests.yml and reviewed-image.yml together run
+      # `bun run check`: lint, i18n:check and typecheck here; doctor:oxy and
+      # test (./tests, then the backend on Postgres) in backend-tests.yml;
+      # validate:reviewed-image in reviewed-image.yml.
+      # Biome (format + lint), then the Expo ESLint rules Biome lacks.
+      - name: Lint (Biome, then Expo ESLint)
+        run: bun run lint
       # ADR 0055: nested namespace keys, no stray keys in a translation.
       - name: Translation keys (oxy-doctor-i18n)
         run: bun run i18n:check
-      - name: ESLint (Expo rules Biome lacks)
-        run: bun run --cwd packages/frontend lint && bun run --cwd packages/frame lint
-      - run: bun test ./tests
       - run: bun run typecheck
       - name: Export the real Expo web app
         working-directory: packages/frontend

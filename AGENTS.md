@@ -4,14 +4,21 @@ Smart home control by Oxy: an Expo app (iOS, Android, web) over a user's own Hom
 
 ## Commands
 
+| Command | Does |
+|---|---|
+| `bun run lint` | Read-only style and lint checks. |
+| `bun run format` | Writes formatting. |
+| `bun run typecheck` | Type checks. |
+| `bun run test` | Tests. |
+| `bun run check` | What CI runs: lint, typecheck and test together, never modifying files. |
+
+`lint` is Biome then Expo ESLint (frontend, frame); `test` is `./tests` then the backend, which needs a migrated Postgres (below).
+
 ```bash
 bun install                      # pinned Bun is in package.json "packageManager"
 bun start                        # frontend dev server (also: web, android, ios)
-bun run lint                     # Biome + Expo ESLint for frontend and frame
-bun run lint:fix                 # Biome autofix; bun run format formats only
-bun run typecheck                # all five packages
-bun test ./tests                 # repo-level tests
-bun run --cwd packages/backend test      # backend tests (needs Postgres, below)
+bun run lint:fix                 # Biome autofix
+bun test ./tests                 # repo-level tests only
 bun run --cwd packages/backend db:up     # local Postgres; db:migrate applies migrations
 bun run i18n:check               # translation keys
 bun run doctor:oxy               # Oxy dependency health
@@ -42,8 +49,8 @@ bun run doctor:oxy               # Oxy dependency health
 
 ## Testing
 
-- Change in `packages/backend`: backend tests against the local Postgres. Any other change: `bun run lint`, `bun run typecheck`, `bun test ./tests`.
-- Done means those pass as CI runs them (`ui-checks.yml`, `backend-tests.yml`); UI changes are also checked in a real browser or device build.
+- Run `bun run check` (needs the local Postgres for the backend tests). Without one: `bun run lint`, `bun run typecheck`, `bun test ./tests`.
+- Done means those pass as CI runs them (`ui-checks.yml`, `backend-tests.yml`, `reviewed-image.yml`); UI changes are also checked in a real browser or device build.
 
 ## Pull requests
 
