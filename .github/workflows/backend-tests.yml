@@ -1,4 +1,5 @@
-# The backend's tests, against a real Postgres.
+# The tests (`bun run test`): the repo-level tests, then the backend's against
+# a real Postgres.
 #
 # packages/backend's service tests run against a real database, so they need
 # one: a disposable postgres:17-alpine service container (the image
@@ -66,8 +67,9 @@ jobs:
       - name: Apply the migrations
         working-directory: packages/backend
         run: bun run db:migrate --target-database=willo_test
-      - name: Run the backend tests
-        working-directory: packages/backend
+      # `bun run test`: the repo-level tests (./tests, workflow and pin gates
+      # included), then the backend's against the migrated database.
+      - name: Run the tests
         run: |
           set -euo pipefail
           TUNNEL_CLAIM_ENCRYPTION_KEY="$(openssl rand -hex 32)"

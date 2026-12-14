@@ -38,8 +38,7 @@ export interface HomeChoice {
  * the person who signed in has several Homes and must pick the one it is in.
  */
 export type FrameSession =
-  | { kind: 'frame'; frame: Frame }
-  | { kind: 'choose-home'; homes: HomeChoice[] };
+  { kind: 'frame'; frame: Frame } | { kind: 'choose-home'; homes: HomeChoice[] };
 
 /** React Query key of the frame session; the Home's socket updates it in place. */
 export const FRAME_SESSION_KEY = 'frame-session';

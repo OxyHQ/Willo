@@ -11,6 +11,13 @@
  * Dockerfile (`FROM`, `COPY --from`, `ARG BUN_VERSION`) to the pin, and keeps
  * literal versions out of the workflows.
  *
+ * One exception, a warning and not a failure: the image may trail the pin by
+ * patch releases of the same major.minor, because moving the production image
+ * is a deploy change of its own (oxy docs/engineering/standards.md: one Bun in
+ * `packageManager`, container images keep their own digest-pinned tag). An
+ * image newer than the pin, on another minor or major, untagged, or image
+ * references that disagree with each other still fail.
+ *
  * Comment lines are dropped first, so a commented-out stage or an explanation
  * that names a version cannot satisfy or trip the checks.
  */
@@ -74,7 +81,37 @@ test('package.json pins packageManager as bun@<x.y.z>', () => {
   assert.ok(pinnedBun, 'root package.json must pin `packageManager` as bun@<x.y.z>');
 });
 
-test('every oven/bun reference in a Dockerfile runs the pinned bun', () => {
+type ImageReference = { file: string; line: string; version: string };
+
+/**
+ * What the image references say against the pin: failures, and warnings for a
+ * reference a patch behind it on the same major.minor.
+ */
+function imageVerdict(refs: ImageReference[], pinned: string) {
+  const failures: string[] = [];
+  const warnings: string[] = [];
+  const pin = /^(\d+)\.(\d+)\.(\d+)$/.exec(pinned);
+  for (const { file, line, version } of refs) {
+    if (version === pinned) continue;
+    const image = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+    if (pin && image && image[1] === pin[1] && image[2] === pin[2] && +image[3] < +pin[3]) {
+      warnings.push(
+        `${file}: \`${line}\` runs bun ${version}, a patch behind package.json's bun@${pinned}`,
+      );
+      continue;
+    }
+    failures.push(
+      `${file}: \`${line}\` runs bun ${version}, but package.json pins bun@${pinned}. ` +
+        'The image must run the bun that wrote bun.lock and that CI tests with, or trail it only by a patch release of the same minor.',
+    );
+  }
+  const versions = [...new Set(refs.map((ref) => ref.version))];
+  if (versions.length > 1)
+    failures.push(`the Dockerfiles disagree on bun: ${versions.join(', ')}; name one version`);
+  return { failures, warnings };
+}
+
+test('every oven/bun reference in a Dockerfile runs the pinned bun, or a patch behind it', () => {
   // Vacuity floor: a misread file list or a renamed image would make the
   // comparison below pass against nothing.
   assert.ok(dockerfiles.length > 0, 'no Dockerfile is tracked, so the pin check measures nothing');
@@ -82,14 +119,27 @@ test('every oven/bun reference in a Dockerfile runs the pinned bun', () => {
     imageBunReferences.length > 0,
     `no \`oven/bun\` reference parsed out of ${dockerfiles.join(', ')}; the pin check would measure nothing`,
   );
-  for (const { file, line, version } of imageBunReferences) {
-    assert.equal(
-      version,
-      pinnedBun,
-      `${file}: \`${line}\` runs bun ${version}, but package.json pins bun@${pinnedBun}. ` +
-        'The image must run the bun that wrote bun.lock and that CI tests with.',
-    );
-  }
+  assert.ok(pinnedBun);
+  const { failures, warnings } = imageVerdict(imageBunReferences, pinnedBun);
+  // `::warning::` is a GitHub Actions annotation; a terminal shows it as text.
+  for (const warning of warnings) console.log(`::warning::${warning}`);
+  assert.deepEqual(failures, []);
+});
+
+test('the image verdict on fixtures', () => {
+  const at = (...versions: string[]) =>
+    versions.map((version, index) => ({ file: 'Dockerfile', line: `FROM #${index}`, version }));
+  const verdict = (pinned: string, ...versions: string[]) => imageVerdict(at(...versions), pinned);
+  assert.deepEqual(verdict('1.4.5', '1.4.5', '1.4.5'), { failures: [], warnings: [] });
+  // A patch behind on the same minor: a warning, not a failure.
+  const behind = verdict('1.4.5', '1.4.3', '1.4.3');
+  assert.deepEqual(behind.failures, []);
+  assert.equal(behind.warnings.length, 2);
+  // Newer than the pin, another minor or major, untagged: failures.
+  for (const version of ['1.4.6', '1.3.9', '1.5.0', '2.4.3', 'latest', '(unset)'])
+    assert.equal(verdict('1.4.5', version).failures.length, 1, version);
+  // Stages that disagree fail even when each trails by a patch.
+  assert.match(verdict('1.4.5', '1.4.3', '1.4.4').failures.join('\n'), /disagree on bun/);
 });
 
 test('every setup-bun step reads the pin from package.json after a checkout', () => {
