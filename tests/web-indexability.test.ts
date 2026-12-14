@@ -143,6 +143,16 @@ describe('willo.sh', () => {
     expect(robots).toContain('User-agent: GPTBot\nDisallow: /\n');
   });
 
+  test('states one crawl policy per agent, with Google-Extended allowed', () => {
+    const robots = read('public/robots.txt');
+    const agents = [...robots.matchAll(/^User-agent: (.*)$/gm)].map((match) => match[1]);
+    expect(agents).toEqual([...new Set(agents)]);
+    expect(robots).toContain(
+      'User-agent: *\nContent-Signal: search=yes,ai-train=no,use=reference\nAllow: /\n',
+    );
+    expect(robots).toContain('User-agent: Google-Extended\nAllow: /\n');
+  });
+
   test('redirects plain HTTP to HTTPS before the assets binding', async () => {
     const response = await worker.fetch(new Request('http://willo.sh/x?y=1'), env);
     expect(response.status).toBe(301);
