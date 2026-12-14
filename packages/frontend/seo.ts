@@ -4,6 +4,7 @@
  * the README makes today; change it with the product, and move the sitemap's <lastmod> and
  * `public/llms.txt` with it.
  */
+import { robotsTxt } from '@willo.sh/shared-types';
 import type { ScreenId as PreviewScreenId } from './components/home-ui/types';
 import { SCREEN_ROUTES } from './data/screen-routes';
 
@@ -38,6 +39,28 @@ const APP_PATHS = new Set<string>([
 export function isAppPath(pathname: string): boolean {
   return APP_PATHS.has(pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname);
 }
+
+/** The app's screens are kept out of crawls; each also says noindex in its own response. */
+export const ROBOTS_TXT = robotsTxt({
+  rules: [
+    "# The app's screens are kept out of crawls; each also says noindex in its own response.",
+    'Disallow: /activity',
+    'Disallow: /assistant',
+    'Disallow: /automations',
+    'Disallow: /composer',
+    'Disallow: /devices',
+    'Disallow: /emergency',
+    'Disallow: /favorites',
+    'Disallow: /favorites-assistant',
+    'Disallow: /frames',
+    'Disallow: /onboarding',
+    'Disallow: /routines',
+    'Disallow: /settings',
+    'Disallow: /timeline',
+    'Disallow: /ui',
+  ],
+  sitemap: `${HOME_URL}sitemap.xml`,
+});
 
 const SECTIONS: { title: string; text: string }[] = [
   {
