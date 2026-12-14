@@ -1,4 +1,11 @@
-# As a condition of accessing this website, you agree to abide by the following
+/**
+ * The crawl policy of Willo's hosts, in one place: willo.sh (`packages/frontend/worker.ts`)
+ * and api.willo.sh (`packages/backend/src/app.ts`) both answer `/robots.txt` with it.
+ * Cloudflare's managed robots.txt stays off on the zone: it would be served above this.
+ */
+
+/** The content signals' terms and the group every crawler without its own one reads. */
+const EVERY_CRAWLER = `# As a condition of accessing this website, you agree to abide by the following
 # content signals:
 
 # (a)  If a Content-Signal = yes, you may collect content for the corresponding
@@ -27,23 +34,9 @@
 User-agent: *
 Content-Signal: search=yes,ai-train=no,use=reference
 Allow: /
-# The app's screens are kept out of crawls; each also says noindex in its own response.
-Disallow: /activity
-Disallow: /assistant
-Disallow: /automations
-Disallow: /composer
-Disallow: /devices
-Disallow: /emergency
-Disallow: /favorites
-Disallow: /favorites-assistant
-Disallow: /frames
-Disallow: /onboarding
-Disallow: /routines
-Disallow: /settings
-Disallow: /timeline
-Disallow: /ui
+`;
 
-# Training crawlers
+const TRAINING_CRAWLERS = `# Training crawlers
 User-agent: Amazonbot
 Disallow: /
 
@@ -131,5 +124,16 @@ Disallow: /
 
 User-agent: CitibotSiteCrawler
 Disallow: /
+`;
 
-Sitemap: https://willo.sh/sitemap.xml
+/** A host's `robots.txt`: `rules` join the `*` group, so there is only ever one. */
+export function robotsTxt({
+  rules = [],
+  sitemap,
+}: {
+  rules?: readonly string[];
+  sitemap?: string;
+} = {}): string {
+  const star = EVERY_CRAWLER + rules.map((rule) => `${rule}\n`).join('');
+  return `${star}\n${TRAINING_CRAWLERS}${sitemap ? `\nSitemap: ${sitemap}\n` : ''}`;
+}

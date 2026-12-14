@@ -12,7 +12,6 @@ const SHELL = read('public/index.html').replace('%WEB_TITLE%', 'Willo');
 
 const FILES: Record<string, [string, string]> = {
   '/': [SHELL, 'text/html'],
-  '/robots.txt': [read('public/robots.txt'), 'text/plain'],
   '/sitemap.xml': [read('public/sitemap.xml'), 'text/xml'],
   '/llms.txt': [read('public/llms.txt'), 'text/plain'],
 };
@@ -143,8 +142,8 @@ describe('willo.sh', () => {
     expect(robots).toContain('User-agent: GPTBot\nDisallow: /\n');
   });
 
-  test('states one crawl policy per agent, with Google-Extended allowed', () => {
-    const robots = read('public/robots.txt');
+  test('states one crawl policy per agent, with Google-Extended allowed', async () => {
+    const robots = await (await get('/robots.txt')).text();
     const agents = [...robots.matchAll(/^User-agent: (.*)$/gm)].map((match) => match[1]);
     expect(agents).toEqual([...new Set(agents)]);
     expect(robots).toContain(

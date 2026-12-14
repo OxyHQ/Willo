@@ -11,14 +11,13 @@
 // address the app has a screen for gets the shell, kept out of search results;
 // `/` gets the shell with the home page written into it; anything else stays a
 // 404.
-import { isAppPath, NOT_FOUND_PAGE, renderHome } from './seo';
+import { isAppPath, NOT_FOUND_PAGE, renderHome, ROBOTS_TXT } from './seo';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
 const TEXT_FILES: Record<string, string> = {
-  '/robots.txt': 'text/plain; charset=utf-8',
   '/llms.txt': 'text/plain; charset=utf-8',
   '/sitemap.xml': 'application/xml; charset=utf-8',
 };
@@ -44,6 +43,16 @@ async function page(request: Request, url: URL, env: Env): Promise<Response> {
   return new Response(request.method === 'HEAD' ? null : body, { headers });
 }
 
+/** Built from the policy api.willo.sh also serves, so it is not a file of the export. */
+function robots(request: Request): Response {
+  return new Response(request.method === 'HEAD' ? null : ROBOTS_TXT, {
+    headers: {
+      'cache-control': 'public, max-age=0, must-revalidate',
+      'content-type': 'text/plain; charset=utf-8',
+    },
+  });
+}
+
 function notFound(request: Request): Response {
   return new Response(request.method === 'HEAD' ? null : NOT_FOUND_PAGE, {
     status: 404,
@@ -64,6 +73,7 @@ export default {
     }
     const isRead = request.method === 'GET' || request.method === 'HEAD';
     if (isRead && url.pathname === '/') return page(request, url, env);
+    if (isRead && url.pathname === '/robots.txt') return robots(request);
 
     const response = await env.ASSETS.fetch(request);
     if (isRead && response.status === 404) {

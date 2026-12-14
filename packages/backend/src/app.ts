@@ -8,6 +8,7 @@ import {
   createOxyRateLimit,
   oxyTrustProxy,
 } from '@oxy.so/core/server';
+import { robotsTxt } from '@willo.sh/shared-types';
 import { config } from './config';
 import { createHomesRouter } from './routes/homes.routes';
 import tunnelRouter from './routes/tunnel.routes';
@@ -64,9 +65,13 @@ export function createApp(oxy: OxyServer, traffic: EcosystemTraffic): Express {
     res.status(200).json({ status: 'ok' });
   });
 
+  app.get('/robots.txt', (_req, res) => {
+    res.type('text/plain').send(robotsTxt());
+  });
+
   // Every route under /homes requires a verified Oxy session. Composed here
   // rather than per-router, since this whole API has no public route besides
-  // /health and /tunnel.
+  // /health, /robots.txt and /tunnel.
   app.use('/homes', createOxyAuthMiddleware(oxy), createHomesRouter(oxy));
   // A Frame by Willo screen asking about itself, by the session it is signed
   // in with (see `routes/frames.routes.ts`).

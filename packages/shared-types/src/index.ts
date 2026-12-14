@@ -4,6 +4,8 @@
  * backend validates against the same list the clients render from.
  */
 
+export { robotsTxt } from './robots';
+
 /** The temperature units a device reports in. */
 export type TemperatureUnit = '°C' | '°F';
 
