@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "prepare": "node scripts/install-git-hooks.mjs || true",
-    "verify": "bun scripts/pre-push.mjs --all",
+    "verify": "sh .githooks/pre-push --all",
     "start": "bun run --cwd packages/frontend start",
     "web": "bun run --cwd packages/frontend web",
     "android": "bun run --cwd packages/frontend android",
@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@oxy.so/doctor": "1.11.1",
+    "@oxy.so/doctor": "1.12.0",
     "react-test-renderer": "19.3.0"
   }
 }
