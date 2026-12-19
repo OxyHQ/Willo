@@ -30,6 +30,8 @@ const CI_ONLY_SECRETS = new Set([
   'CLOUDFLARE_API_TOKEN',
   'GITHUB_TOKEN',
   'NPM_TOKEN',
+  // The test account's password: the Android release signs it in for its signed-in smoke on an emulator (oxy#2785).
+  'OXY_TEST_ACCOUNT_PASSWORD',
 ]);
 
 const workflows = readdirSync(WORKFLOWS_DIR)
