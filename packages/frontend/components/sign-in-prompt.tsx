@@ -5,6 +5,7 @@ import { Label } from '@willo.sh/ui';
 import { useTranslation } from 'react-i18next';
 import { ContentWidth } from '../layout/page-layout';
 import { SignInIllustration } from './sign-in-illustration';
+import { SiteFooter } from './site-footer';
 
 /**
  * The signed-out prompt itself — illustration + title + subtitle + the Oxy
@@ -27,6 +28,7 @@ export function SignInPrompt() {
             {t('signIn.subtitle')}
           </Label>
           <OxySignInButton variant="contained" style={{ marginTop: 28 }} />
+          <SiteFooter />
         </View>
       </ContentWidth>
     </View>
