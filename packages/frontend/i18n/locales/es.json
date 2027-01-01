@@ -24,7 +24,7 @@
     "ask": "Pregunta a {{home}}",
     "homeSettings": "Ajustes de la casa",
     "filter": "Filtrar",
-    "askAlia": "Preguntar a Alia",
+    "askAlia": "Preguntar a Gemies",
     "aliaClientContext": "La persona usa Willo, una aplicación de hogar inteligente que controla su propia casa de Home Assistant, llamada \"{{home}}\". Está en la pantalla \"{{screen}}\", donde puede controlar dispositivos, ver cámaras, revisar la actividad y gestionar automatizaciones.",
     "aliaSuggestion": {
       "devices": "¿Qué dispositivos están encendidos ahora?",

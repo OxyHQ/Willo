@@ -194,7 +194,7 @@ export default function RootLayout() {
           >
             <HomeProvider>
               <TabPagerProvider>
-                {/* Native `Portal`s (the Ask Alia sheet, Bloom dialogs) only
+                {/* Native `Portal`s (the Ask Gemies sheet, Bloom dialogs) only
                     render into the ONE outlet below, painted after the content
                     it covers. The boundary wraps everything but the outlet so a
                     modal surface hides the app from screen readers. */}

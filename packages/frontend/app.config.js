@@ -59,7 +59,7 @@ module.exports = {
       [
         'react-native-audio-api',
         {
-          iosMicrophonePermission: 'Willo uses the microphone so you can talk to Alia.',
+          iosMicrophonePermission: 'Willo uses the microphone so you can talk to Gemies.',
           iosBackgroundMode: false,
           androidForegroundService: false,
           androidPermissions: ['android.permission.RECORD_AUDIO'],
