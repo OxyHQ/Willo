@@ -11,6 +11,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { resolveBloomColors } from '@oxy.so/bloom/appearance';
 import { Card, CardDescription, CardTitle } from '@oxy.so/bloom/card';
 import { AmbientPhoto } from '@oxy.so/bloom/ambient-photo';
+import { fontFamilies } from '@oxy.so/bloom/fonts';
 import * as Shapes from '@oxy.so/bloom/shapes';
 import { BloomSeedScope, useTheme } from '@oxy.so/bloom/theme';
 import { Text } from '@oxy.so/bloom/typography';
@@ -41,8 +42,7 @@ function Label({ text, vh }: { text: string | null | undefined; vh: number }) {
   return (
     <CardDescription
       numberOfLines={1}
-      className="font-display"
-      style={{ fontSize: 2 * vh, lineHeight: 2.6 * vh }}
+      style={{ fontFamily: fontFamilies.display, fontSize: 2 * vh, lineHeight: 2.6 * vh }}
     >
       {text}
     </CardDescription>
@@ -63,8 +63,12 @@ function Main({
   return (
     <CardTitle
       numberOfLines={lines}
-      className="font-display"
-      style={{ fontSize: size * vh, lineHeight: size * 1.2 * vh, fontWeight: '400' }}
+      style={{
+        fontFamily: fontFamilies.display,
+        fontSize: size * vh,
+        lineHeight: size * 1.2 * vh,
+        fontWeight: '400',
+      }}
     >
       {text}
     </CardTitle>
@@ -395,15 +399,19 @@ export function AlertPanel({
           />
           <View style={{ flexShrink: 1 }}>
             <CardDescription
-              className="font-display"
-              style={{ fontSize: 2.8 * vh, lineHeight: 3.4 * vh, color: ink }}
+              style={{
+                fontFamily: fontFamilies.display,
+                fontSize: 2.8 * vh,
+                lineHeight: 3.4 * vh,
+                color: ink,
+              }}
             >
               {alert.name}
             </CardDescription>
             <CardTitle
               numberOfLines={3}
-              className="font-display"
               style={{
+                fontFamily: fontFamilies.display,
                 fontSize: 6 * vh,
                 lineHeight: 7 * vh,
                 fontWeight: '700',
