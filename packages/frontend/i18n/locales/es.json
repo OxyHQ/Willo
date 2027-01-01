@@ -10,6 +10,10 @@
     "title": "Te damos la bienvenida a Willo",
     "subtitle": "Inicia sesión con tu cuenta de Oxy para controlar tu casa."
   },
+  "footer": {
+    "builtByOxy": "Creado por Oxy",
+    "mention": "Mention"
+  },
   "routines": {
     "startedInDemo": "{{title}} se ha iniciado en la demo",
     "view": "Ver {{title}}",

@@ -79,6 +79,32 @@ describe('willo.sh', () => {
     ]);
   });
 
+  test('titles the home page for Home Assistant, in <title>, og:title and twitter:title', async () => {
+    const html = await (await get('/')).text();
+    const title = 'Willo by Oxy: smart home control for Home Assistant';
+    expect(TITLE).toBe(title);
+    expect(html).toContain(`<title>${title}</title>`);
+    expect(html).toContain(`property="og:title" content="${title}"`);
+    expect(html).toContain(`name="twitter:title" content="${title}"`);
+  });
+
+  test('links Mention and Oxy from the home page without nofollow', async () => {
+    const html = await (await get('/')).text();
+    expect(html).toContain('<a href="https://mention.org/">Mention</a>');
+    expect(html).toContain('<a href="https://oxy.so/">Built by Oxy</a>');
+    expect(html).not.toMatch(/rel="[^"]*nofollow/);
+  });
+
+  test('keeps the same two links in the app footer once the app mounts', () => {
+    const footer = read('components/site-footer.tsx');
+    expect(footer).toContain('href={MENTION_URL}');
+    expect(footer).toContain('href={OXY_URL}');
+    expect(footer).not.toContain('nofollow');
+    expect(read('data/site-links.ts')).toContain("'https://mention.org/'");
+    expect(read('data/site-links.ts')).toContain("'https://oxy.so/'");
+    expect(read('components/sign-in-prompt.tsx')).toContain('<SiteFooter />');
+  });
+
   test('prerender is hidden from JS users but present for crawlers', async () => {
     const response = await get('/');
     const html = await response.text();

@@ -7,9 +7,10 @@
 import { robotsTxt } from '@willo.sh/shared-types';
 import type { ScreenId as PreviewScreenId } from './components/home-ui/types';
 import { SCREEN_ROUTES } from './data/screen-routes';
+import { MENTION_URL, OXY_URL } from './data/site-links';
 
 export const HOME_URL = 'https://willo.sh/';
-export const TITLE = 'Willo: smart home control by Oxy';
+export const TITLE = 'Willo by Oxy: smart home control for Home Assistant';
 /** Also written into `public/index.html`; `tests/web-indexability.test.ts` keeps them equal. */
 export const DESCRIPTION =
   'Willo is smart home control by Oxy: connect your own Home Assistant and control your lights, climate and other devices.';
@@ -130,11 +131,14 @@ const HOME_BODY = `<main id="static-page"><style>
 #static-page h2{font-size:20px;margin-top:28px;margin-bottom:4px}
 #static-page p{margin-top:12px}
 #static-page a{color:inherit;text-decoration:underline}
+#static-footer{margin-top:48px;padding-top:20px;border-top:1px solid rgba(128,128,128,0.2)}
+#static-footer a{margin-right:20px;font-size:14px}
 </style>${[
   `<h1>${TITLE}</h1>`,
   '<p>Willo connects to your own Home Assistant and gives you a fast, native-feeling view over your home, from its lights to its climate.</p>',
   ...SECTIONS.map(({ title, text }) => `<h2>${title}</h2><p>${text}</p>`),
   '<p><a href="https://github.com/OxyHQ/Willo">Source code on GitHub</a></p>',
+  `<footer id="static-footer"><a href="${MENTION_URL}">Mention</a><a href="${OXY_URL}">Built by Oxy</a></footer>`,
 ].join('')}</main>`;
 
 /** Inline CSS hides the prerendered SEO content from JS-enabled browsers so the app

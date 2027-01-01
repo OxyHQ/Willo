@@ -10,6 +10,10 @@
     "title": "Welcome to Willo",
     "subtitle": "Sign in with your Oxy account to control your home."
   },
+  "footer": {
+    "builtByOxy": "Built by Oxy",
+    "mention": "Mention"
+  },
   "routines": {
     "startedInDemo": "{{title}} started in demo",
     "view": "View {{title}}",
