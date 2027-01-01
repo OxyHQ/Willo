@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import type React from 'react';
+import { useEffect } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { SignInPrompt } from './sign-in-prompt';
 import { useHome } from '../state/home-context';
-import { type ScreenId } from '../data/screens';
+import type { ScreenId } from '../data/screens';
 import { BREAKPOINTS } from '../layout/metrics';
 import { ContentPanel } from '@oxy.so/bloom/content-panel';
 import { useShellHeader } from '../layout/page-layout';
@@ -139,9 +140,7 @@ export function ScreenSurface({
         framedFrom={PANEL_FRAMED_FROM}
         overlayInset={{ top: shellHeader.overlaysContent ? 0 : shellHeader.height, bottom: 8 }}
         maskColor={colors.background}
-        surfaceClassName="bg-card"
-        contentClassName="min-h-0 min-w-0 flex-1"
-        contentStyle={{ paddingBottom: panelBottomInset }}
+        contentStyle={{ flex: 1, minHeight: 0, minWidth: 0, paddingBottom: panelBottomInset }}
       >
         {content}
       </ContentPanel>
