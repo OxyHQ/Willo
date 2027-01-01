@@ -14,7 +14,7 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@oxy.so/core": "7.95.2",
+    "@oxy.so/core": "7.95.3",
     "@oxy.so/db": "^1.4.0",
     "drizzle-orm": "0.45.2",
     "express": "^5.2.1",
