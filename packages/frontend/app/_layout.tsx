@@ -3,6 +3,7 @@ import '../global.css';
 import i18n, { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from '../i18n';
 
 import { Slot, Stack, usePathname } from 'expo-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -153,6 +154,13 @@ function AppShell() {
 }
 
 export default function RootLayout() {
+  // Willo's own server state (the Frame list, camera snapshots, `state/home-context.tsx`)
+  // lives in React Query, so the app supplies the client itself. `OxyProvider` used to
+  // do it for us until services 15, which no longer mounts one, and without a provider
+  // `HomeProvider` throws while rendering and the whole tree unmounts to a blank page.
+  // Created per mount, not at module level, so a static render never shares one between
+  // requests. Nothing is persisted: what these queries hold is private to one session.
+  const [queryClient] = useState(() => new QueryClient());
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -192,21 +200,23 @@ export default function RootLayout() {
                 console.error(`Failed to switch Willo's language to ${locale}:`, error),
             }}
           >
-            <HomeProvider>
-              <TabPagerProvider>
-                {/* Native `Portal`s (the Ask Gemies sheet, Bloom dialogs) only
+            <QueryClientProvider client={queryClient}>
+              <HomeProvider>
+                <TabPagerProvider>
+                  {/* Native `Portal`s (the Ask Gemies sheet, Bloom dialogs) only
                     render into the ONE outlet below, painted after the content
                     it covers. The boundary wraps everything but the outlet so a
                     modal surface hides the app from screen readers. */}
-                <PortalProvider>
-                  <OverlayInertBoundary>
-                    <AppShell />
-                    <Overlays />
-                  </OverlayInertBoundary>
-                  <PortalOutlet />
-                </PortalProvider>
-              </TabPagerProvider>
-            </HomeProvider>
+                  <PortalProvider>
+                    <OverlayInertBoundary>
+                      <AppShell />
+                      <Overlays />
+                    </OverlayInertBoundary>
+                    <PortalOutlet />
+                  </PortalProvider>
+                </TabPagerProvider>
+              </HomeProvider>
+            </QueryClientProvider>
           </OxyProvider>
         </BloomProvider>
       </GestureHandlerRootView>
